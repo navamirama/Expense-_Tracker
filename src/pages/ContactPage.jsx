@@ -3,11 +3,6 @@ import PublicPageLayout from "../components/PublicPageLayout";
 
 const contactMethods = [
   {
-    label: "Email",
-    value: "devsahushakti785@gmail.com",
-    href: "mailto:devsahushakti785@gmail.com",
-  },
-  {
     label: "GitHub",
     value: "github.com/DEVS-shakti",
     href: "https://github.com/DEVS-shakti",

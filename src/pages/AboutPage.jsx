@@ -31,7 +31,6 @@ const AboutPage = () => (
     <section>
       <h2 className="text-xl font-semibold text-slate-900">Development Profiles</h2>
       <div className="mt-3 space-y-2">
-        <p>Email: devsahushakti785@gmail.com</p>
         <p>GitHub: github.com/DEVS-shakti</p>
         <p>Instagram: dev_sahu_785</p>
       </div>
