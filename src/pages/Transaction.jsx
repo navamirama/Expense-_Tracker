@@ -40,6 +40,7 @@ import {
 } from "recharts";
 import { db } from "../firebase/db";
 import { useAuth } from "../context/AuthContext";
+import { monthKeyToDate, toDateKey, todayKey } from "../utils/dateUtils";
 
 const createDraft = (overrides = {}) => ({
   id: null,
@@ -47,7 +48,7 @@ const createDraft = (overrides = {}) => ({
   category: "",
   amount: "",
   description: "",
-  date: new Date().toISOString().split("T")[0],
+  date: todayKey(),
   ...overrides,
 });
 
@@ -66,7 +67,7 @@ const ALL_MONTHS = "all-months";
 
 const formatMonthLabel = (monthKey) => {
   if (monthKey === ALL_MONTHS) return "All months";
-  return new Date(`${monthKey}-01`).toLocaleDateString("en-IN", {
+  return monthKeyToDate(monthKey).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
   });
@@ -339,6 +340,8 @@ const Transactions = () => {
   };
 
   const openEditModal = (txn) => {
+    const txnDate = parseTxnDate(txn.date);
+
     setDraft(
       createDraft({
         id: txn.id,
@@ -346,7 +349,7 @@ const Transactions = () => {
         category: txn.category,
         amount: String(txn.amount || ""),
         description: txn.description || "",
-        date: parseTxnDate(txn.date)?.toISOString().slice(0, 10) || createDraft().date,
+        date: txnDate ? toDateKey(txnDate) : todayKey(),
       }),
     );
     setIsModalOpen(true);
@@ -371,7 +374,7 @@ const Transactions = () => {
         type: draft.type,
         category: draft.category,
         description: draft.description.trim(),
-        date: Timestamp.fromDate(new Date(`${draft.date}T00:00:00`)),
+        date: Timestamp.fromDate(new Date(`${draft.date}T12:00:00`)),
       };
 
       if (draft.id) {

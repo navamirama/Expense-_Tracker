@@ -5,10 +5,11 @@ import { auth } from "../firebase/auth";
 import { db } from "../firebase/db";
 import BudgetList from "../components/Budget/BudgetList";
 import BudgetForm from "../components/Budget/BudgetForm";
+import { todayKey } from "../utils/dateUtils";
 
 const BudgetingPage = () => {
   const [selectedMonth, setSelectedMonth] = useState(() =>
-    new Date().toISOString().slice(0, 7)
+    todayKey().slice(0, 7)
   );
   const [budgetLimits, setBudgetLimits] = useState({});
   const [showForm, setShowForm] = useState(false);

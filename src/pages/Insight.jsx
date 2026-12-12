@@ -27,6 +27,7 @@ import {
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { COLORS, formatCurrency } from "../components/utils/mockUtils";
 import LoadingScreen from "../components/ui/LoadingScreen";
+import { monthKeyToDate } from "../utils/dateUtils";
 
 const parseTxnDate = (rawDate) => {
   if (!rawDate) return null;
@@ -40,7 +41,7 @@ const monthKeyFromDate = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 const formatMonthLabel = (monthKey) =>
-  new Date(`${monthKey}-01`).toLocaleDateString("en-IN", {
+  monthKeyToDate(monthKey).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
   });
@@ -155,7 +156,7 @@ const Insight = ({ selectedDate: externalSelectedDate = "" }) => {
   const trendData = useMemo(() => {
     const map = {};
     const baseDate = selectedMonth
-      ? new Date(`${selectedMonth}-01`)
+      ? monthKeyToDate(selectedMonth)
       : new Date();
 
     for (let i = 5; i >= 0; i--) {

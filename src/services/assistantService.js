@@ -1,5 +1,5 @@
 import { parseQuery } from "../utils/assistantEngine";
-import { getDateRange } from "../utils/dateUtils";
+import { getDateRange, toDateKey } from "../utils/dateUtils";
 
 const isGreetingQuery = (query) =>
   /^(hi|hello|hey|yo|hii|howdy|good (morning|afternoon|evening))( there)?[!.?\s]*$/i.test(
@@ -266,7 +266,7 @@ const filterTransactions = (transactions, intent, specificDateRange = null) => {
 
 const getDayKey = (rawDate) => {
   const d = rawDate?.toDate ? rawDate.toDate() : new Date(rawDate);
-  return d.toISOString().split("T")[0];
+  return toDateKey(d);
 };
 
 /**

@@ -99,3 +99,25 @@ export const getDateRange = (rangeType) => {
       return { start: null, end: null };
   }
 };
+
+/**
+ * Calendar-date helpers. Always use these instead of toISOString(), which
+ * converts to UTC and can return the previous or next day.
+ *
+ * Transaction dates are saved at midday local time (T12:00:00), not midnight,
+ * so a timezone difference is unlikely to move them to another day.
+ */
+
+// Date -> "YYYY-MM-DD" in local time, as used by <input type="date">
+export const toDateKey = (date) => {
+  const year = String(date.getFullYear()).padStart(4, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+// Today's local date as "YYYY-MM-DD"
+export const todayKey = () => toDateKey(new Date());
+
+// "YYYY-MM" -> first day of that month in local time
+export const monthKeyToDate = (monthKey) => new Date(`${monthKey}-01T00:00:00`);

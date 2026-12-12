@@ -29,6 +29,7 @@ import { db } from "../firebase/db";
 import { useAuth } from "../context/AuthContext";
 import SeoMeta from "../components/SeoMeta";
 import demoSeed from "../data/demoSeed.json";
+import { todayKey } from "../utils/dateUtils";
 
 const LOCAL_KEYS = {
   transactions: "expense-tracker.roommate-transactions",
@@ -73,7 +74,7 @@ const createExpenseDraft = () => ({
   category: "",
   description: "",
   amount: "",
-  date: new Date().toISOString().slice(0, 10),
+  date: todayKey(),
 });
 
 const createLocalId = (prefix) =>
@@ -400,7 +401,7 @@ const RoommateSplitPage = () => {
           type: "expense",
           category: expenseDraft.category.trim(),
           description: expenseDraft.description.trim(),
-          date: Timestamp.fromDate(new Date(`${expenseDraft.date}T00:00:00`)),
+          date: Timestamp.fromDate(new Date(`${expenseDraft.date}T12:00:00`)),
           source: "roommate-split",
           createdAt: serverTimestamp(),
         });
@@ -412,7 +413,7 @@ const RoommateSplitPage = () => {
             type: "expense",
             category: expenseDraft.category.trim(),
             description: expenseDraft.description.trim(),
-            date: new Date(`${expenseDraft.date}T00:00:00`).toISOString(),
+            date: new Date(`${expenseDraft.date}T12:00:00`).toISOString(),
             source: "manual",
           },
           ...current,
