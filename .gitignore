@@ -1,0 +1,8 @@
+# Dependencies and build output
+node_modules
+dist
+
+# Secrets (keep only the example file in git)
+.env
+.env.*
+!.env.example

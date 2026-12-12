@@ -25,16 +25,11 @@ const AboutPage = lazy(() => import("./pages/AboutPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
 const RoommateSplitPage = lazy(() => import("./pages/RoommateSplitPage"));
 
-const App = () => {
-  if (firebaseConfigError) {
-    return (
-      <ThemeProvider>
-        <ThemeSwitcher />
-        <ConfigErrorScreen message={firebaseConfigError} />
-      </ThemeProvider>
-    );
-  }
+// Pages that need an account show setup help until Firebase is configured
+const withFirebase = (page) =>
+  firebaseConfigError ? <ConfigErrorScreen message={firebaseConfigError} /> : page;
 
+const App = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
@@ -47,17 +42,17 @@ const App = () => {
               <Route path="/cookies" element={<CookiesPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
-              <Route path="/login" element={<LoginForm />} />
-              <Route path="/register" element={<RegisterForm />} />
+              <Route path="/login" element={withFirebase(<LoginForm />)} />
+              <Route path="/register" element={withFirebase(<RegisterForm />)} />
               <Route path="/roommate-splits" element={<RoommateSplitPage />} />
 
               <Route
                 path="/dashboard"
-                element={
+                element={withFirebase(
                   <ProtectedRoutes>
                     <DashboardLayout />
-                  </ProtectedRoutes>
-                }
+                  </ProtectedRoutes>,
+                )}
               >
                 <Route
                   path="categories"

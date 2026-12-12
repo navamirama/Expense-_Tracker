@@ -8,6 +8,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../../firebase/db";
 import { useAuth } from "../../context/AuthContext";
+import { todayKey } from "../../utils/dateUtils";
 
 const TransactionForm = () => {
   const { user } = useAuth();
@@ -16,7 +17,7 @@ const TransactionForm = () => {
   const [category, setCategory] = useState("");
   const [categories, setCategories] = useState([]);
   const [description, setDescription] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(todayKey());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ const TransactionForm = () => {
         type,
         category,
         description,
-        date: Timestamp.fromDate(new Date(`${date}T00:00:00`)),
+        date: Timestamp.fromDate(new Date(`${date}T12:00:00`)),
         createdAt: serverTimestamp(),
       });
 
@@ -52,7 +53,7 @@ const TransactionForm = () => {
       setCategory("");
       setDescription("");
       setType("expense");
-      setDate(new Date().toISOString().split("T")[0]);
+      setDate(todayKey());
     } finally {
       setIsSubmitting(false);
     }

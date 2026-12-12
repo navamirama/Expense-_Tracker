@@ -7,7 +7,7 @@ import {
 } from "firebase/auth";
 import { MoveLeft } from "lucide-react";
 import { auth, provider } from "../../firebase/auth";
-import { getFriendlyAuthError } from "../../utils/authErrors";
+import { getEmailAuthError, getGoogleAuthError } from "../../utils/authErrors";
 import "./AuthForm.css";
 
 const RegisterForm = () => {
@@ -42,9 +42,14 @@ const RegisterForm = () => {
         password,
       );
 
-      await updateProfile(userCredential.user, {
-        displayName: fullName.trim(),
-      });
+      try {
+        await updateProfile(userCredential.user, {
+          displayName: fullName.trim(),
+        });
+      } catch (profileError) {
+        // The account exists at this point, so don't report a failed registration
+        console.error("Could not save display name:", profileError);
+      }
 
       setFullName("");
       setEmail("");
@@ -52,7 +57,7 @@ const RegisterForm = () => {
       setConfirmPassword("");
       navigate("/dashboard");
     } catch (firebaseError) {
-      setError("Registration failed. Please review your details and try again.");
+      setError(getEmailAuthError(firebaseError, "Registration failed. Please try again."));
       console.error("Registration error:", firebaseError);
     } finally {
       setIsSubmitting(false);
@@ -67,7 +72,7 @@ const RegisterForm = () => {
       await signInWithPopup(auth, provider);
       navigate("/dashboard");
     } catch (firebaseError) {
-      setError(getFriendlyAuthError(firebaseError, "Google sign-up failed. Please try again."));
+      setError(getGoogleAuthError(firebaseError, "Google sign-up failed. Please try again."));
       console.error("Google sign-up error:", firebaseError);
     } finally {
       setIsSubmitting(false);

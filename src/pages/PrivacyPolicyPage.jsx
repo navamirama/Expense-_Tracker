@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import PublicPageLayout from "../components/PublicPageLayout";
 
 const PrivacyPolicyPage = () => (
@@ -65,7 +66,11 @@ const PrivacyPolicyPage = () => (
     <section>
       <h2 className="text-xl font-semibold text-slate-900">Contact</h2>
       <p className="mt-3">
-        Privacy questions can be sent to devsahushakti785@gmail.com.
+        Privacy questions can be sent through the{" "}
+        <Link to="/contact" className="font-semibold text-indigo-700 hover:underline">
+          contact page
+        </Link>
+        .
       </p>
     </section>
   </PublicPageLayout>

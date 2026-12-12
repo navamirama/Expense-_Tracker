@@ -40,6 +40,7 @@ import {
 } from "recharts";
 import { db } from "../firebase/db";
 import { useAuth } from "../context/AuthContext";
+import { monthKeyToDate, toDateKey, todayKey } from "../utils/dateUtils";
 
 const createDraft = (overrides = {}) => ({
   id: null,
@@ -47,7 +48,8 @@ const createDraft = (overrides = {}) => ({
   category: "",
   amount: "",
   description: "",
-  date: new Date().toISOString().split("T")[0],
+  date: todayKey(),
+  original: null,
   ...overrides,
 });
 
@@ -66,7 +68,7 @@ const ALL_MONTHS = "all-months";
 
 const formatMonthLabel = (monthKey) => {
   if (monthKey === ALL_MONTHS) return "All months";
-  return new Date(`${monthKey}-01`).toLocaleDateString("en-IN", {
+  return monthKeyToDate(monthKey).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
   });
@@ -285,7 +287,22 @@ const Transactions = () => {
   const availableCategoriesForDraft =
     draft.type === "expense" ? expenseCategories : incomeCategories;
 
+  // A saved transaction can use a category that is no longer in the list
+  const categoryOptions = [
+    ...new Set(availableCategoriesForDraft.map((category) => category.name)),
+  ];
+  if (
+    draft.original?.type === draft.type &&
+    draft.original.category &&
+    !categoryOptions.includes(draft.original.category)
+  ) {
+    categoryOptions.unshift(draft.original.category);
+  }
+
   useEffect(() => {
+    // When editing, never replace the saved category; only fill in a missing one
+    if (draft.id && draft.category) return;
+
     if (
       draft.category &&
       availableCategoriesForDraft.some((category) => category.name === draft.category)
@@ -297,7 +314,23 @@ const Transactions = () => {
       ...currentDraft,
       category: availableCategoriesForDraft[0]?.name || "",
     }));
-  }, [availableCategoriesForDraft, draft.category]);
+  }, [availableCategoriesForDraft, draft.category, draft.id]);
+
+  const changeDraftType = (type) => {
+    setDraft((currentDraft) => {
+      if (currentDraft.type === type) return currentDraft;
+
+      const options = type === "expense" ? expenseCategories : incomeCategories;
+      const category =
+        currentDraft.original?.type === type
+          ? currentDraft.original.category
+          : options.find((option) => option.name === currentDraft.category)?.name ||
+            options[0]?.name ||
+            "";
+
+      return { ...currentDraft, type, category };
+    });
+  };
 
   const resetFilters = () => {
     setTypeFilter("all");
@@ -339,6 +372,8 @@ const Transactions = () => {
   };
 
   const openEditModal = (txn) => {
+    const txnDate = parseTxnDate(txn.date);
+
     setDraft(
       createDraft({
         id: txn.id,
@@ -346,7 +381,8 @@ const Transactions = () => {
         category: txn.category,
         amount: String(txn.amount || ""),
         description: txn.description || "",
-        date: parseTxnDate(txn.date)?.toISOString().slice(0, 10) || createDraft().date,
+        date: txnDate ? toDateKey(txnDate) : todayKey(),
+        original: { type: txn.type, category: txn.category },
       }),
     );
     setIsModalOpen(true);
@@ -371,7 +407,7 @@ const Transactions = () => {
         type: draft.type,
         category: draft.category,
         description: draft.description.trim(),
-        date: Timestamp.fromDate(new Date(`${draft.date}T00:00:00`)),
+        date: Timestamp.fromDate(new Date(`${draft.date}T12:00:00`)),
       };
 
       if (draft.id) {
@@ -1023,16 +1059,7 @@ const Transactions = () => {
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    setDraft((currentDraft) => ({
-                      ...currentDraft,
-                      type: "expense",
-                      category:
-                        expenseCategories.find(
-                          (category) => category.name === currentDraft.category,
-                        )?.name || expenseCategories[0]?.name || "",
-                    }))
-                  }
+                  onClick={() => changeDraftType("expense")}
                   className={`rounded-[1.4rem] border p-4 text-left transition ${
                     draft.type === "expense"
                       ? "border-rose-200 bg-rose-50"
@@ -1047,16 +1074,7 @@ const Transactions = () => {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setDraft((currentDraft) => ({
-                      ...currentDraft,
-                      type: "income",
-                      category:
-                        incomeCategories.find(
-                          (category) => category.name === currentDraft.category,
-                        )?.name || incomeCategories[0]?.name || "",
-                    }))
-                  }
+                  onClick={() => changeDraftType("income")}
                   className={`rounded-[1.4rem] border p-4 text-left transition ${
                     draft.type === "income"
                       ? "border-emerald-200 bg-emerald-50"
@@ -1084,12 +1102,12 @@ const Transactions = () => {
                     className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
                     required
                   >
-                    {availableCategoriesForDraft.length === 0 ? (
+                    {categoryOptions.length === 0 ? (
                       <option value="">No categories available</option>
                     ) : (
-                      availableCategoriesForDraft.map((category) => (
-                        <option key={category.id} value={category.name}>
-                          {category.name}
+                      categoryOptions.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
                         </option>
                       ))
                     )}
@@ -1150,7 +1168,7 @@ const Transactions = () => {
                 </label>
               </div>
 
-              {availableCategoriesForDraft.length === 0 && (
+              {categoryOptions.length === 0 && (
                 <div className="rounded-[1.4rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                   No {draft.type} categories found. Create one in{" "}
                   <Link
@@ -1173,7 +1191,7 @@ const Transactions = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || availableCategoriesForDraft.length === 0}
+                  disabled={isSubmitting || categoryOptions.length === 0}
                   className="rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting

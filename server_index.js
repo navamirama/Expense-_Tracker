@@ -1,8 +1,7 @@
-require("dotenv").config();
-
-const express = require("express");
-const cors = require("cors");
-const admin = require("firebase-admin");
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import admin from "firebase-admin";
 
 const app = express();
 app.use(cors());

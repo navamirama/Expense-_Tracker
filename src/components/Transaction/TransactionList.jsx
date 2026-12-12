@@ -12,6 +12,7 @@ import {
 import { Pencil, Trash2 } from "lucide-react";
 import { db } from "../../firebase/db";
 import { auth } from "../../firebase/auth";
+import { toDateKey } from "../../utils/dateUtils";
 
 const TransactionList = () => {
   const [transactions, setTransactions] = useState([]);
@@ -21,11 +22,11 @@ const TransactionList = () => {
 
   const formatDate = (rawDate) => {
     try {
-      if (rawDate?.toDate) return rawDate.toDate().toISOString().slice(0, 10);
-      if (rawDate instanceof Date) return rawDate.toISOString().slice(0, 10);
+      if (rawDate?.toDate) return toDateKey(rawDate.toDate());
+      if (rawDate instanceof Date) return toDateKey(rawDate);
       if (typeof rawDate === "string") {
         const parsed = new Date(rawDate);
-        return Number.isNaN(parsed.getTime()) ? "-" : parsed.toISOString().slice(0, 10);
+        return Number.isNaN(parsed.getTime()) ? "-" : toDateKey(parsed);
       }
       return "-";
     } catch {
@@ -64,7 +65,7 @@ const TransactionList = () => {
 
       await updateDoc(docRef, {
         ...data,
-        date: Timestamp.fromDate(new Date(`${data.date}T00:00:00`)),
+        date: Timestamp.fromDate(new Date(`${data.date}T12:00:00`)),
         updatedAt: new Date(),
       });
       setEditTxn(null);

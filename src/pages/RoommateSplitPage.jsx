@@ -29,6 +29,7 @@ import { db } from "../firebase/db";
 import { useAuth } from "../context/AuthContext";
 import SeoMeta from "../components/SeoMeta";
 import demoSeed from "../data/demoSeed.json";
+import { todayKey } from "../utils/dateUtils";
 
 const LOCAL_KEYS = {
   transactions: "expense-tracker.roommate-transactions",
@@ -73,7 +74,7 @@ const createExpenseDraft = () => ({
   category: "",
   description: "",
   amount: "",
-  date: new Date().toISOString().slice(0, 10),
+  date: todayKey(),
 });
 
 const createLocalId = (prefix) =>
@@ -178,11 +179,17 @@ const RoommateSplitPage = () => {
       return undefined;
     }
 
+    const handleLoadError = (loadError) => {
+      console.error("Roommate data load error:", loadError);
+      setError("Could not load your roommate data. Please refresh and try again.");
+    };
+
     const transactionsUnsubscribe = onSnapshot(
       query(collection(db, `users/${user.uid}/transactions`), orderBy("date", "desc")),
       (snapshot) => {
         setTransactions(snapshot.docs.map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() })));
       },
+      handleLoadError,
     );
 
     const roommatesUnsubscribe = onSnapshot(
@@ -190,6 +197,7 @@ const RoommateSplitPage = () => {
       (snapshot) => {
         setRoommates(snapshot.docs.map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() })));
       },
+      handleLoadError,
     );
 
     const splitsUnsubscribe = onSnapshot(
@@ -197,6 +205,7 @@ const RoommateSplitPage = () => {
       (snapshot) => {
         setSplits(snapshot.docs.map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() })));
       },
+      handleLoadError,
     );
 
     return () => {
@@ -400,7 +409,7 @@ const RoommateSplitPage = () => {
           type: "expense",
           category: expenseDraft.category.trim(),
           description: expenseDraft.description.trim(),
-          date: Timestamp.fromDate(new Date(`${expenseDraft.date}T00:00:00`)),
+          date: Timestamp.fromDate(new Date(`${expenseDraft.date}T12:00:00`)),
           source: "roommate-split",
           createdAt: serverTimestamp(),
         });
@@ -412,7 +421,7 @@ const RoommateSplitPage = () => {
             type: "expense",
             category: expenseDraft.category.trim(),
             description: expenseDraft.description.trim(),
-            date: new Date(`${expenseDraft.date}T00:00:00`).toISOString(),
+            date: new Date(`${expenseDraft.date}T12:00:00`).toISOString(),
             source: "manual",
           },
           ...current,
@@ -435,7 +444,11 @@ const RoommateSplitPage = () => {
     }
 
     if (isSignedIn) {
-      await deleteDoc(doc(db, `users/${user.uid}/roommates/${roommateId}`));
+      try {
+        await deleteDoc(doc(db, `users/${user.uid}/roommates/${roommateId}`));
+      } catch {
+        setError("Could not remove the roommate.");
+      }
     } else {
       setRoommates((current) => current.filter((roommate) => roommate.id !== roommateId));
     }
@@ -504,12 +517,16 @@ const RoommateSplitPage = () => {
 
   const markSettled = async (split, roommateId) => {
     if (isSignedIn) {
-      await updateDoc(doc(db, `users/${user.uid}/roommateSplits/${split.id}`), {
-        participants: (split.participants || []).map((participant) =>
-          participant.roommateId === roommateId ? { ...participant, settled: true } : participant,
-        ),
-        updatedAt: serverTimestamp(),
-      });
+      try {
+        await updateDoc(doc(db, `users/${user.uid}/roommateSplits/${split.id}`), {
+          participants: (split.participants || []).map((participant) =>
+            participant.roommateId === roommateId ? { ...participant, settled: true } : participant,
+          ),
+          updatedAt: serverTimestamp(),
+        });
+      } catch {
+        setError("Could not mark this share as settled.");
+      }
       return;
     }
 
@@ -524,7 +541,11 @@ const RoommateSplitPage = () => {
 
   const removeSplit = async (splitId) => {
     if (isSignedIn) {
-      await deleteDoc(doc(db, `users/${user.uid}/roommateSplits/${splitId}`));
+      try {
+        await deleteDoc(doc(db, `users/${user.uid}/roommateSplits/${splitId}`));
+      } catch {
+        setError("Could not delete the split.");
+      }
       return;
     }
 
