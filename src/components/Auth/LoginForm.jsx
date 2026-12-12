@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import { MoveLeft } from "lucide-react";
 import { auth, provider } from "../../firebase/auth";
-import { getFriendlyAuthError } from "../../utils/authErrors";
+import { getEmailAuthError, getGoogleAuthError } from "../../utils/authErrors";
 import "./AuthForm.css";
 
 const LoginForm = () => {
@@ -24,7 +24,7 @@ const LoginForm = () => {
       setPassword("");
       navigate("/dashboard");
     } catch (firebaseError) {
-      setError("Invalid email or password. Please try again.");
+      setError(getEmailAuthError(firebaseError, "Login failed. Please try again."));
       console.error("Login error:", firebaseError);
     } finally {
       setIsSubmitting(false);
@@ -39,7 +39,7 @@ const LoginForm = () => {
       await signInWithPopup(auth, provider);
       navigate("/dashboard");
     } catch (firebaseError) {
-      setError(getFriendlyAuthError(firebaseError, "Google sign-in failed. Please try again."));
+      setError(getGoogleAuthError(firebaseError, "Google sign-in failed. Please try again."));
       console.error("Google sign-in error:", firebaseError);
     } finally {
       setIsSubmitting(false);
