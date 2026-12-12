@@ -30,4 +30,8 @@ export default [
       ],
     },
   },
+  {
+    files: ['server_index.js'],
+    languageOptions: { globals: globals.node },
+  },
 ]
