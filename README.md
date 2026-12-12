@@ -85,6 +85,8 @@ Roommates do not need their own account to be added to a split.
 
 ## Getting Started
 
+You need [Node.js](https://nodejs.org) 20 or newer (22 recommended).
+
 ```bash
 git clone https://github.com/DEVS-shakti/expense-tracker.git
 cd expense-tracker
@@ -94,64 +96,61 @@ npm run dev
 
 The app runs on `http://localhost:5173`.
 
-### AI Proxy Server (local)
+The public pages and guest roommate splitting work straight away. Login and the dashboard need your own Firebase project, described next.
 
-This project includes a lightweight local AI proxy that verifies Firebase ID tokens and calls Google Gemini/PaLM using an API key stored in environment variables. The server file is `server_index.js` at the project root.
+## Firebase Setup
 
-To run the proxy locally:
+1. Create a project in the [Firebase Console](https://console.firebase.google.com).
+2. In **Authentication**, enable **Email/Password**. Enable **Google** too if you want Google sign-in.
+3. In **Authentication > Settings > Authorized domains**, check that `localhost` is listed and add it if not. Add your website's domain when you publish it.
+4. Create a **Firestore Database**.
+5. In **Firestore Database > Rules**, replace the contents with [`firestore.rules`](firestore.rules) and click **Publish**. If the project already has other data, back up its current rules first.
+6. In **Project settings > General > Your apps**, add a web app and keep its config values open.
+7. Copy the example settings file and fill in those values:
 
-1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY` and `FIREBASE_SERVICE_ACCOUNT` (service account JSON as a single-line string). Do NOT commit `.env`.
+   ```bash
+   cp .env.example .env
+   ```
 
-2. Install server dependencies (from project root):
+8. Restart `npm run dev` and register an account.
 
-```bash
-npm install express cors firebase-admin dotenv
-```
-
-3. Start the server:
-
-```bash
-npm run start:server
-```
-
-4. The server listens on `PORT` (default 4000). The frontend will call `POST /api/assistant` and include the Firebase ID token in the `Authorization: Bearer <idToken>` header.
-
-Security note: Keep `GEMINI_API_KEY` and service account JSON secret. For production, run the proxy on a secure host and restrict access.
+If a required setting is missing, the login page names it.
 
 ## Environment Variables
 
-Create a `.env` file based on `.env.example` and add:
+[`.env.example`](.env.example) lists every setting with a short explanation.
 
-```env
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_MEASUREMENT_ID=
-VITE_ASSISTANT_API_BASE=
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.5-flash
-ASSISTANT_MAX_TRANSACTIONS=250
-FIREBASE_PROJECT_ID=
-FIREBASE_SERVICE_ACCOUNT=
-```
+| Settings | Needed for |
+| --- | --- |
+| `VITE_FIREBASE_*` | Login and saved data. `VITE_FIREBASE_MEASUREMENT_ID` is optional |
+| `VITE_ASSISTANT_API_BASE` | Only when the AI server is hosted elsewhere |
+| `GEMINI_API_KEY`, `FIREBASE_SERVICE_ACCOUNT` | The optional AI server |
 
-`VITE_ASSISTANT_API_BASE` can stay empty when the frontend is using the Vite dev proxy. Set it to your deployed API origin when the backend runs elsewhere.
+Do not commit `.env`. When you publish the site, add the `VITE_` settings at your hosting provider before building.
 
-## Firebase Notes
+## AI Server (optional)
 
-- Enable Email/Password auth
-- Enable Google auth if you want Google sign-in
-- Enable Firestore
-- Add your local/dev domain to authorized domains
+Without this server, the in-app assistant falls back to simple keyword answers.
+
+`server_index.js` checks the user's Firebase login, reads their data and asks Google Gemini. To run it locally:
+
+1. Set `GEMINI_API_KEY` and `FIREBASE_SERVICE_ACCOUNT` in `.env`. The service account must come from the same Firebase project as the `VITE_FIREBASE_*` settings.
+2. Start the server in a second terminal:
+
+   ```bash
+   npm run start:server
+   ```
+
+It listens on port 4000, and `npm run dev` forwards `/api` requests to it.
+
+Keep both values secret: the service account gives full access to your Firebase data.
 
 ## Scripts
 
 - `npm run dev` start local development server
 - `npm run build` create production build
 - `npm run preview` preview the production build
+- `npm run start:server` start the optional AI server
 - `npm run lint` run ESLint
 
 ## Project Structure
