@@ -155,6 +155,7 @@ const RoommateSplitPage = () => {
   const [savingSplit, setSavingSplit] = useState(false);
   const [savingExpense, setSavingExpense] = useState(false);
   const [splitFilter, setSplitFilter] = useState("all");
+  const [guestDataLoaded, setGuestDataLoaded] = useState(false);
 
   const isSignedIn = Boolean(user?.uid);
 
@@ -176,8 +177,11 @@ const RoommateSplitPage = () => {
       if (localTransactions.length === 0) {
         setLocalData(LOCAL_KEYS.transactions, nextTransactions);
       }
+      setGuestDataLoaded(true);
       return undefined;
     }
+
+    setGuestDataLoaded(false);
 
     const handleLoadError = (loadError) => {
       console.error("Roommate data load error:", loadError);
@@ -215,20 +219,14 @@ const RoommateSplitPage = () => {
     };
   }, [isSignedIn, user?.uid]);
 
+  // Save guest data only after the saved copy has been read, so the empty
+  // starting state never overwrites it
   useEffect(() => {
-    if (isSignedIn) return;
+    if (isSignedIn || !guestDataLoaded) return;
     setLocalData(LOCAL_KEYS.transactions, transactions);
-  }, [isSignedIn, transactions]);
-
-  useEffect(() => {
-    if (isSignedIn) return;
     setLocalData(LOCAL_KEYS.roommates, roommates);
-  }, [isSignedIn, roommates]);
-
-  useEffect(() => {
-    if (isSignedIn) return;
     setLocalData(LOCAL_KEYS.splits, splits);
-  }, [isSignedIn, splits]);
+  }, [guestDataLoaded, isSignedIn, roommates, splits, transactions]);
 
   useEffect(() => {
     const transactionId = searchParams.get("transaction") || "";
