@@ -100,7 +100,7 @@ const CookieConsentBanner = () => {
       {/* Space below the page, so nothing stays hidden behind the banner */}
       <div aria-hidden="true" style={{ height: bannerHeight }} />
       <div ref={bannerRef} className="fixed inset-x-0 bottom-0 z-[70] px-3 pb-3 sm:px-6">
-        <div className="mx-auto max-w-5xl max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 shadow-[0_20px_70px_rgba(15,23,42,0.22)] backdrop-blur">
+        <div className="mx-auto max-w-5xl max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-[0_20px_70px_rgba(15,23,42,0.22)]">
           <div className={`p-4 ${showManage ? "space-y-4" : "gap-6 lg:flex lg:items-center lg:justify-between"}`}>
             <div>
               <h2 className="text-base font-bold text-slate-900">Cookie preferences</h2>
@@ -167,7 +167,7 @@ const CookieConsentBanner = () => {
                         personalization: true,
                       })
                     }
-                    className="rounded-xl bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                    className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                   >
                     Accept all
                   </button>
