@@ -21,6 +21,8 @@ const RegisterForm = () => {
 
   const handleRegister = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     setError("");
 
     if (password !== confirmPassword) {
@@ -65,6 +67,8 @@ const RegisterForm = () => {
   };
 
   const handleGoogleSignUp = async () => {
+    if (isSubmitting) return;
+
     setError("");
     setIsSubmitting(true);
 

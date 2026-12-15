@@ -23,6 +23,8 @@ const LoginForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isBusy) return;
+
     setError("");
     setNotice("");
     setIsSubmitting(true);
@@ -41,6 +43,8 @@ const LoginForm = () => {
   };
 
   const handleForgotPassword = async () => {
+    if (isBusy) return;
+
     const address = email.trim();
     setError("");
     setNotice("");
@@ -79,6 +83,8 @@ const LoginForm = () => {
   };
 
   const handleGoogleSignIn = async () => {
+    if (isBusy) return;
+
     setError("");
     setNotice("");
     setIsSubmitting(true);
