@@ -34,7 +34,11 @@ const loadMemory = () => {
 
 const saveMemory = (memory) => {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(ASSISTANT_MEMORY_KEY, JSON.stringify(memory));
+  try {
+    window.localStorage.setItem(ASSISTANT_MEMORY_KEY, JSON.stringify(memory));
+  } catch {
+    // Storage is blocked or full: the assistant still works, without memory
+  }
 };
 
 const extractTopics = (text) => {
