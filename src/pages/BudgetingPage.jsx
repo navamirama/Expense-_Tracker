@@ -92,7 +92,8 @@ const BudgetingPage = () => {
 
       <button
         onClick={handleOpenCreate}
-        className="fixed bottom-6 right-6 z-50 rounded-full bg-indigo-600 p-4 text-white shadow-lg transition hover:bg-indigo-700"
+        className="fixed bottom-24 right-6 z-50 rounded-full bg-indigo-600 p-4 text-white shadow-lg transition hover:bg-indigo-700"
+        aria-label="Add budget"
       >
         <Plus className="h-6 w-6" />
       </button>

@@ -95,8 +95,8 @@ const DashboardLayout = () => {
       </aside>
 
       <main className="dashboard-main relative flex flex-1 overflow-hidden bg-gray-50">
-        {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto p-4 transition-all duration-300 md:p-6">
+        {/* Main Content Area, with room at the end for the floating buttons */}
+        <div className="flex-1 overflow-y-auto p-4 pb-40 transition-all duration-300 md:p-6 md:pb-40">
           <Outlet />
         </div>
 
