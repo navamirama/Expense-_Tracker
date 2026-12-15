@@ -440,6 +440,7 @@ const normalizeRoommateSplits = (docs) =>
       transactionDate: toIsoDate(data.transactionDate),
       totalAmount: toNumber(data.totalAmount),
       splitMode: cleanText(data.splitMode) || "equal",
+      myShare: toNumber(data.myShare),
       notes: cleanText(data.notes),
       participants: Array.isArray(data.participants)
         ? data.participants.map((participant) => ({
@@ -668,6 +669,7 @@ const buildAssistantContext = ({ transactions, categories, budgets, roommates, s
         id: split.id,
         totalAmount: split.totalAmount,
         splitMode: split.splitMode,
+        userOwnShare: split.myShare,
         transactionCategory: split.transactionCategory,
         transactionDescription: split.transactionDescription,
         transactionDate: split.transactionDate,

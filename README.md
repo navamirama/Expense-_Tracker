@@ -57,7 +57,7 @@ Roommates do not need their own account to be added to a split.
 - Add roommates, friends, or flatmates without requiring them to register
 - Create splits from existing expense entries
 - Add a quick expense directly inside the split page
-- Split equally or assign custom amounts
+- Split equally or assign custom amounts, with or without your own share
 - Mark shares as settled
 - Copy reminder text for pending balances
 

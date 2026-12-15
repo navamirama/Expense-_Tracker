@@ -30,6 +30,7 @@ import { useAuth } from "../context/AuthContext";
 import SeoMeta from "../components/SeoMeta";
 import demoSeed from "../data/demoSeed.json";
 import { todayKey } from "../utils/dateUtils";
+import { calculateShares } from "../utils/splitShares";
 
 const LOCAL_KEYS = {
   transactions: "expense-tracker.roommate-transactions",
@@ -65,6 +66,7 @@ const formatDate = (rawDate) => {
 const createSplitDraft = (transactionId = "") => ({
   transactionId,
   splitMode: "equal",
+  includeMe: true,
   participantIds: [],
   customShares: {},
   notes: "",
@@ -248,47 +250,19 @@ const RoommateSplitPage = () => {
     [expenseTransactions, splitDraft.transactionId],
   );
 
-  const splitPreview = useMemo(() => {
-    const selectedRoommates = roommates.filter((roommate) =>
-      splitDraft.participantIds.includes(roommate.id),
-    );
-    const totalAmount = Number(selectedTransaction?.amount || 0);
-
-    if (!selectedTransaction || selectedRoommates.length === 0 || totalAmount <= 0) {
-      return { rows: [], valid: false, totalAssigned: 0 };
-    }
-
-    if (splitDraft.splitMode === "equal") {
-      const base = Number((totalAmount / selectedRoommates.length).toFixed(2));
-      const rows = selectedRoommates.map((roommate, index) => ({
-        roommateId: roommate.id,
-        roommateName: roommate.name,
-        amount:
-          index === selectedRoommates.length - 1
-            ? Number((totalAmount - base * index).toFixed(2))
-            : base,
-      }));
-
-      return {
-        rows,
-        valid: true,
-        totalAssigned: Number(rows.reduce((sum, row) => sum + row.amount, 0).toFixed(2)),
-      };
-    }
-
-    const rows = selectedRoommates.map((roommate) => ({
-      roommateId: roommate.id,
-      roommateName: roommate.name,
-      amount: Number(splitDraft.customShares[roommate.id] || 0),
-    }));
-    const totalAssigned = Number(rows.reduce((sum, row) => sum + row.amount, 0).toFixed(2));
-
-    return {
-      rows,
-      valid: Math.abs(totalAssigned - totalAmount) < 0.01 && rows.every((row) => row.amount > 0),
-      totalAssigned,
-    };
-  }, [roommates, selectedTransaction, splitDraft]);
+  const splitPreview = useMemo(
+    () =>
+      calculateShares({
+        totalAmount: selectedTransaction?.amount,
+        roommates: roommates.filter((roommate) =>
+          splitDraft.participantIds.includes(roommate.id),
+        ),
+        splitMode: splitDraft.splitMode,
+        customShares: splitDraft.customShares,
+        includeMe: splitDraft.includeMe,
+      }),
+    [roommates, selectedTransaction, splitDraft],
+  );
 
   const balanceRows = useMemo(() => {
     const totals = {};
@@ -456,7 +430,11 @@ const RoommateSplitPage = () => {
     event.preventDefault();
     if (!selectedTransaction || savingSplit) return;
     if (!splitPreview.valid) {
-      setError("Select roommates and make sure the split total matches the expense amount.");
+      setError(
+        splitDraft.includeMe
+          ? "Select roommates, give each one an amount, and keep the total within the expense."
+          : "Select roommates and make sure the split total matches the expense amount.",
+      );
       return;
     }
 
@@ -472,6 +450,7 @@ const RoommateSplitPage = () => {
         : parseTxnDate(selectedTransaction.date)?.toISOString() || new Date().toISOString(),
       totalAmount: Number(selectedTransaction.amount || 0),
       splitMode: splitDraft.splitMode,
+      myShare: splitPreview.myShare,
       notes: splitDraft.notes.trim(),
       participants: splitPreview.rows.map((row) => ({
         roommateId: row.roommateId,
@@ -494,6 +473,7 @@ const RoommateSplitPage = () => {
           transactionDate: payload.transactionDate,
           totalAmount: payload.totalAmount,
           splitMode: payload.splitMode,
+          myShare: payload.myShare,
           notes: payload.notes,
           participants: payload.participants,
           createdAt: serverTimestamp(),
@@ -817,6 +797,21 @@ const RoommateSplitPage = () => {
                     <EmptyState title="Add at least one roommate first" description="The split builder becomes active after you add the people involved." />
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
+                      <label className={`flex items-start gap-3 rounded-[1.4rem] border p-4 transition ${splitDraft.includeMe ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-white"}`}>
+                        <input
+                          type="checkbox"
+                          checked={splitDraft.includeMe}
+                          onChange={(event) => {
+                            const includeMe = event.target.checked;
+                            setSplitDraft((current) => ({ ...current, includeMe }));
+                          }}
+                          className="mt-1 h-4 w-4 accent-slate-900"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold">Include me</p>
+                          <p className={`mt-1 text-sm ${splitDraft.includeMe ? "text-white/75" : "text-slate-500"}`}>You cover your own share</p>
+                        </div>
+                      </label>
                       {roommates.map((roommate) => {
                         const selected = splitDraft.participantIds.includes(roommate.id);
                         const subtitle = roommate.contact || roommate.email || roommate.note || "Shared expense participant";
@@ -879,6 +874,17 @@ const RoommateSplitPage = () => {
                           )}
                         </div>
                       ))}
+                      {splitDraft.includeMe ? (
+                        <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <p className="font-semibold text-slate-900">You</p>
+                            <p className="text-sm text-slate-500">
+                              {splitDraft.splitMode === "custom" ? "Whatever is left over" : "Your own share, not owed"}
+                            </p>
+                          </div>
+                          <p className="text-lg font-semibold text-slate-900">{formatCurrency(splitPreview.myShare)}</p>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
 
@@ -967,6 +973,7 @@ const RoommateSplitPage = () => {
                           </p>
                           <p className="mt-1 text-sm text-slate-500">
                             {formatCurrency(split.totalAmount)} | {split.splitMode} split
+                            {split.myShare > 0 ? ` | your share ${formatCurrency(split.myShare)}` : ""}
                           </p>
                           {split.notes ? <p className="mt-2 text-sm text-slate-600">{split.notes}</p> : null}
                         </div>
