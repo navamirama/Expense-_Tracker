@@ -13,7 +13,11 @@ const getSystemPreference = () => {
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
     if (typeof window === "undefined") return "system";
-    return localStorage.getItem(THEME_STORAGE_KEY) || "system";
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) || "system";
+    } catch {
+      return "system";
+    }
   });
   const [resolvedTheme, setResolvedTheme] = useState("light");
 
@@ -39,7 +43,11 @@ export const ThemeProvider = ({ children }) => {
   }, [theme]);
 
   useEffect(() => {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Storage is blocked or full: the theme still works until the next refresh
+    }
   }, [theme]);
 
   const value = useMemo(

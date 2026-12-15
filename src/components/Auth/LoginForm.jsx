@@ -1,6 +1,10 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
+import {
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+} from "firebase/auth";
 import { MoveLeft } from "lucide-react";
 import { auth, provider } from "../../firebase/auth";
 import { getEmailAuthError, getGoogleAuthError } from "../../utils/authErrors";
@@ -11,11 +15,15 @@ const LoginForm = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const isBusy = isSubmitting || isResetting;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setNotice("");
     setIsSubmitting(true);
 
     try {
@@ -31,8 +39,41 @@ const LoginForm = () => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    const address = email.trim();
+    setError("");
+    setNotice("");
+
+    if (!address) {
+      setError("Enter your email address above, then choose Forgot password again.");
+      return;
+    }
+
+    setIsResetting(true);
+
+    try {
+      await sendPasswordResetEmail(auth, address);
+    } catch (firebaseError) {
+      // Show the same message whether or not the account exists
+      if (firebaseError.code !== "auth/user-not-found") {
+        setError(
+          getEmailAuthError(firebaseError, "Could not send the reset email. Please try again."),
+        );
+        console.error("Password reset error:", firebaseError);
+        return;
+      }
+    } finally {
+      setIsResetting(false);
+    }
+
+    setNotice(
+      `If ${address} has an account, a link to reset the password is on its way. Check your spam folder too.`,
+    );
+  };
+
   const handleGoogleSignIn = async () => {
     setError("");
+    setNotice("");
     setIsSubmitting(true);
 
     try {
@@ -78,9 +119,23 @@ const LoginForm = () => {
               required
             />
 
-            {error && <p className="auth-error">{error}</p>}
+            <button
+              type="button"
+              className="auth-link-btn"
+              onClick={handleForgotPassword}
+              disabled={isBusy}
+            >
+              {isResetting ? "Sending..." : "Forgot password?"}
+            </button>
 
-            <button type="submit" disabled={isSubmitting}>
+            {error && <p className="auth-error">{error}</p>}
+            {notice && (
+              <p className="auth-notice" role="status">
+                {notice}
+              </p>
+            )}
+
+            <button type="submit" disabled={isBusy}>
               {isSubmitting ? (<span className="inline-flex items-center gap-2"><span className="btn-spinner" /> Signing in...</span>) : ("Login")}
             </button>
 
@@ -92,7 +147,7 @@ const LoginForm = () => {
               type="button"
               className="google-btn"
               onClick={handleGoogleSignIn}
-              disabled={isSubmitting}
+              disabled={isBusy}
             >
               {isSubmitting ? "Please wait..." : "Continue with Google"}
             </button>

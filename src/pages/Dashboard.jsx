@@ -60,7 +60,7 @@ const Dashboard = () => {
 
       <button
         onClick={() => setShowForm(true)}
-        className="fixed bottom-6 right-6 bg-indigo-600 text-white p-4 rounded-full shadow-lg hover:bg-indigo-700 transition z-50"
+        className="fixed bottom-24 right-6 bg-indigo-600 text-white p-4 rounded-full shadow-lg hover:bg-indigo-700 transition z-50"
         aria-label="Add Transaction"
       >
         <Plus className="w-6 h-6" />

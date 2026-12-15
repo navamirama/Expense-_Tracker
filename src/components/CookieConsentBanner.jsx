@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 const STORAGE_KEY = "expenseTrackCookiePreferences";
@@ -15,6 +15,9 @@ const CookieConsentBanner = () => {
   const [showBanner, setShowBanner] = useState(false);
   const [showManage, setShowManage] = useState(false);
   const [preferences, setPreferences] = useState(defaultPreferences);
+  const [bannerHeight, setBannerHeight] = useState(0);
+  const bannerRef = useRef(null);
+  const isOpen = mounted && showBanner;
 
   useEffect(() => {
     try {
@@ -38,6 +41,15 @@ const CookieConsentBanner = () => {
     }
   }, []);
 
+  useEffect(() => {
+    if (!isOpen || !bannerRef.current) return undefined;
+
+    const banner = bannerRef.current;
+    const observer = new ResizeObserver(() => setBannerHeight(banner.offsetHeight));
+    observer.observe(banner);
+    return () => observer.disconnect();
+  }, [isOpen]);
+
   const savePreferences = (nextPreferences) => {
     const resolvedPreferences = {
       ...defaultPreferences,
@@ -46,7 +58,11 @@ const CookieConsentBanner = () => {
       updatedAt: new Date().toISOString(),
     };
 
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(resolvedPreferences));
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(resolvedPreferences));
+    } catch {
+      // Storage is blocked or full: close the banner now and ask again next visit
+    }
     setPreferences(resolvedPreferences);
     setShowBanner(false);
     setShowManage(false);
@@ -79,84 +95,73 @@ const CookieConsentBanner = () => {
     []
   );
 
-  if (!mounted || !showBanner) {
+  if (!isOpen) {
     return null;
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[70] px-4 pb-4 sm:px-6">
-      <div className="mx-auto max-w-5xl overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white/95 shadow-[0_20px_70px_rgba(15,23,42,0.22)] backdrop-blur">
-        <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-indigo-700">
-              Cookie Preferences
-            </p>
-            <h2 className="mt-2 text-2xl font-bold text-slate-900">
-              Choose how this site uses cookies.
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              Essential cookies are always active. Optional cookies may be used for
-              analytics, personalization, and advertising services such as Google
-              AdSense. You can update these choices later from the cookies page.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-3 text-sm">
-              <Link to="/privacy-policy" className="font-medium text-indigo-700 hover:text-indigo-800">
-                Privacy Policy
-              </Link>
-              <Link to="/cookies" className="font-medium text-indigo-700 hover:text-indigo-800">
-                Cookies Policy
-              </Link>
-              <Link to="/contact" className="font-medium text-indigo-700 hover:text-indigo-800">
-                Contact
-              </Link>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            {showManage ? (
-              <div className="space-y-4">
-                {preferenceRows.map((item) => (
-                  <label key={item.key} className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-slate-900">{item.title}</p>
-                      <p className="text-xs leading-5 text-slate-500">{item.description}</p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(preferences[item.key])}
-                      disabled={item.locked}
-                      onChange={(event) =>
-                        setPreferences((current) => ({
-                          ...current,
-                          [item.key]: event.target.checked,
-                        }))
-                      }
-                      className="mt-1 h-4 w-4 accent-indigo-600"
-                    />
-                  </label>
-                ))}
-
-                <div className="flex flex-col gap-2 pt-2 sm:flex-row">
-                  <button
-                    onClick={() => savePreferences(preferences)}
-                    className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-                  >
-                    Save Preferences
-                  </button>
-                  <button
-                    onClick={() => setShowManage(false)}
-                    className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    Back
-                  </button>
-                </div>
+    <>
+      {/* Space below the page, so nothing stays hidden behind the banner */}
+      <div aria-hidden="true" style={{ height: bannerHeight }} />
+      <div ref={bannerRef} className="fixed inset-x-0 bottom-0 z-[70] px-3 pb-3 sm:px-6">
+        <div className="mx-auto max-w-5xl max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-[0_20px_70px_rgba(15,23,42,0.22)]">
+          <div className={`p-4 ${showManage ? "space-y-4" : "gap-6 lg:flex lg:items-center lg:justify-between"}`}>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Cookie preferences</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Essential cookies are always on. Optional cookies stay off unless you accept them.
+              </p>
+              <div className="mt-1 flex flex-wrap gap-3 text-sm">
+                <Link to="/privacy-policy" className="font-medium text-indigo-700 hover:text-indigo-800">
+                  Privacy Policy
+                </Link>
+                <Link to="/cookies" className="font-medium text-indigo-700 hover:text-indigo-800">
+                  Cookies Policy
+                </Link>
               </div>
-            ) : (
-              <div>
-                <p className="text-sm text-slate-600">
-                  Current optional categories remain off until you consent.
-                </p>
-                <div className="mt-4 flex flex-col gap-2">
+            </div>
+
+            <div className={showManage ? "" : "mt-3 shrink-0 lg:mt-0"}>
+              {showManage ? (
+                <div className="space-y-4">
+                  {preferenceRows.map((item) => (
+                    <label key={item.key} className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-slate-900">{item.title}</p>
+                        <p className="text-xs leading-5 text-slate-500">{item.description}</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(preferences[item.key])}
+                        disabled={item.locked}
+                        onChange={(event) =>
+                          setPreferences((current) => ({
+                            ...current,
+                            [item.key]: event.target.checked,
+                          }))
+                        }
+                        className="mt-1 h-4 w-4 accent-indigo-600"
+                      />
+                    </label>
+                  ))}
+
+                  <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                    <button
+                      onClick={() => savePreferences(preferences)}
+                      className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                    >
+                      Save Preferences
+                    </button>
+                    <button
+                      onClick={() => setShowManage(false)}
+                      className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      Back
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() =>
                       savePreferences({
@@ -166,29 +171,29 @@ const CookieConsentBanner = () => {
                         personalization: true,
                       })
                     }
-                    className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                    className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                   >
-                    Accept All
+                    Accept all
                   </button>
                   <button
                     onClick={() => savePreferences(defaultPreferences)}
-                    className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    Reject Optional
+                    Reject optional
                   </button>
                   <button
                     onClick={() => setShowManage(true)}
-                    className="rounded-xl border border-indigo-200 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                    className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
                   >
-                    Manage Cookies
+                    Manage
                   </button>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };
 
