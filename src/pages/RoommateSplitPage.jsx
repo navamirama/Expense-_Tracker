@@ -83,28 +83,28 @@ const createLocalId = (prefix) =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 // Returns the saved list, which may be empty on purpose, or null when there is
-  // no usable saved list (first visit, damaged data or blocked storage)
-  const getLocalList = (key) => {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem(key));
-      return Array.isArray(stored) ? stored : null;
-    } catch {
-      return null;
-    }
-  };
+// no usable saved list (first visit, damaged data or blocked storage)
+const getLocalList = (key) => {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(key));
+    return Array.isArray(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+};
 
-  // Returns false when the browser refuses to save (storage blocked or full)
-  const setLocalData = (key, value) => {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (storageError) {
-      console.error("Could not save guest data:", storageError);
-      return false;
-    }
-  };
+// Returns false when the browser refuses to save (storage blocked or full)
+const setLocalData = (key, value) => {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (storageError) {
+    console.error("Could not save guest data:", storageError);
+    return false;
+  }
+};
 
-  const getDemoTransactions = () =>
+const getDemoTransactions = () =>
   demoSeed.transactions
     .filter((transaction) => transaction.type === "expense")
     .map((transaction) => {
@@ -165,7 +165,7 @@ const RoommateSplitPage = () => {
   const [splitFilter, setSplitFilter] = useState("all");
   const [guestDataLoaded, setGuestDataLoaded] = useState(false);
   const [guestSaveFailed, setGuestSaveFailed] = useState(false);
-  
+
   const isSignedIn = Boolean(user?.uid);
 
   useEffect(() => {
@@ -178,10 +178,10 @@ const RoommateSplitPage = () => {
   useEffect(() => {
     if (!isSignedIn) {
       // Demo data is only for first-time visitors, not for an emptied list
-        setTransactions(getLocalList(LOCAL_KEYS.transactions) ?? getDemoTransactions());
-        setRoommates(getLocalList(LOCAL_KEYS.roommates) ?? []);
-        setSplits(getLocalList(LOCAL_KEYS.splits) ?? []);
-        setGuestDataLoaded(true);
+      setTransactions(getLocalList(LOCAL_KEYS.transactions) ?? getDemoTransactions());
+      setRoommates(getLocalList(LOCAL_KEYS.roommates) ?? []);
+      setSplits(getLocalList(LOCAL_KEYS.splits) ?? []);
+      setGuestDataLoaded(true);
       return undefined;
     }
 
@@ -228,12 +228,12 @@ const RoommateSplitPage = () => {
   useEffect(() => {
     if (isSignedIn || !guestDataLoaded) return;
     const results = [
-        setLocalData(LOCAL_KEYS.transactions, transactions),
-        setLocalData(LOCAL_KEYS.roommates, roommates),
-        setLocalData(LOCAL_KEYS.splits, splits),
-      ];
-      setGuestSaveFailed(results.includes(false));
-    }, [guestDataLoaded, isSignedIn, roommates, splits, transactions]);
+      setLocalData(LOCAL_KEYS.transactions, transactions),
+      setLocalData(LOCAL_KEYS.roommates, roommates),
+      setLocalData(LOCAL_KEYS.splits, splits),
+    ];
+    setGuestSaveFailed(results.includes(false));
+  }, [guestDataLoaded, isSignedIn, roommates, splits, transactions]);
 
   useEffect(() => {
     const transactionId = searchParams.get("transaction") || "";
@@ -620,12 +620,11 @@ const RoommateSplitPage = () => {
         </section>
 
         {!isSignedIn && guestSaveFailed ? (
-            <div role="alert" className="rounded-[1.4rem] border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-              Your browser is not saving data for this site. You can keep working, but recent changes will be lost when you refresh or close this page. Storage may be blocked or
-  full, so check your browser settings.
-            </div>
-          ) : null}
-          {error ? <div className="rounded-[1.4rem] border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">{error}</div> : null}
+          <div role="alert" className="rounded-[1.4rem] border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+            Your browser is not saving data for this site. You can keep working, but recent changes will be lost when you refresh or close this page. Storage may be blocked or full, so check your browser settings.
+          </div>
+        ) : null}
+        {error ? <div className="rounded-[1.4rem] border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">{error}</div> : null}
         {feedback ? <div className="rounded-[1.4rem] border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-700">{feedback}</div> : null}
 
         <section className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">

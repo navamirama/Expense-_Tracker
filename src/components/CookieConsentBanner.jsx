@@ -59,11 +59,11 @@ const CookieConsentBanner = () => {
     };
 
     try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(resolvedPreferences));
-      } catch {
-        // Storage is blocked or full: close the banner now and ask again next visit
-      }
-      setPreferences(resolvedPreferences);
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(resolvedPreferences));
+    } catch {
+      // Storage is blocked or full: close the banner now and ask again next visit
+    }
+    setPreferences(resolvedPreferences);
     setShowBanner(false);
     setShowManage(false);
   };
