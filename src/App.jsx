@@ -24,6 +24,7 @@ const CookiesPage = lazy(() => import("./pages/CookiesPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
 const RoommateSplitPage = lazy(() => import("./pages/RoommateSplitPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 // Pages that need an account show setup help until Firebase is configured
 const withFirebase = (page) =>
@@ -103,6 +104,8 @@ const App = () => {
                   }
                 />
               </Route>
+
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
           <CookieConsentBanner />
