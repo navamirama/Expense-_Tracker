@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   sendPasswordResetEmail,
@@ -19,9 +19,12 @@ const LoginForm = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const isBusy = isSubmitting || isResetting;
+  const emailInputRef = useRef(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isBusy) return;
+
     setError("");
     setNotice("");
     setIsSubmitting(true);
@@ -40,12 +43,20 @@ const LoginForm = () => {
   };
 
   const handleForgotPassword = async () => {
+    if (isBusy) return;
+
     const address = email.trim();
     setError("");
     setNotice("");
 
     if (!address) {
       setError("Enter your email address above, then choose Forgot password again.");
+      return;
+    }
+
+    // This button does not submit the form, so run the browser email check here
+    if (!emailInputRef.current.checkValidity()) {
+      setError("Please enter a valid email address.");
       return;
     }
 
@@ -72,6 +83,8 @@ const LoginForm = () => {
   };
 
   const handleGoogleSignIn = async () => {
+    if (isBusy) return;
+
     setError("");
     setNotice("");
     setIsSubmitting(true);
@@ -105,6 +118,7 @@ const LoginForm = () => {
 
           <form className="auth-form" onSubmit={handleSubmit}>
             <input
+              ref={emailInputRef}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               type="email"

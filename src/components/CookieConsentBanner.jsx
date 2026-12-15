@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 const STORAGE_KEY = "expenseTrackCookiePreferences";
@@ -41,11 +41,15 @@ const CookieConsentBanner = () => {
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen || !bannerRef.current) return undefined;
 
     const banner = bannerRef.current;
-    const observer = new ResizeObserver(() => setBannerHeight(banner.offsetHeight));
+    const updateHeight = () => setBannerHeight(banner.offsetHeight);
+
+    // Measure before the first paint, then follow later size changes
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
     observer.observe(banner);
     return () => observer.disconnect();
   }, [isOpen]);
