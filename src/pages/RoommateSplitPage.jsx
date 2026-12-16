@@ -10,7 +10,6 @@ import {
   query,
   serverTimestamp,
   Timestamp,
-  updateDoc,
 } from "firebase/firestore";
 import {
   ArrowLeft,
@@ -30,7 +29,13 @@ import { useAuth } from "../context/AuthContext";
 import SeoMeta from "../components/SeoMeta";
 import demoSeed from "../data/demoSeed.json";
 import { todayKey } from "../utils/dateUtils";
-import { calculateShares } from "../utils/splitShares";
+import { calculateShares, settleParticipant } from "../utils/splitShares";
+import {
+  AlreadySplitError,
+  PersonRemovedError,
+  saveRoommateSplit,
+  settleRoommateShare,
+} from "../services/roommateSplits";
 
 const LOCAL_KEYS = {
   transactions: "expense-tracker.roommate-transactions",
@@ -67,6 +72,7 @@ const createSplitDraft = (transactionId = "") => ({
   transactionId,
   splitMode: "equal",
   includeMe: true,
+  splitAgain: false,
   participantIds: [],
   customShares: {},
   notes: "",
@@ -123,6 +129,26 @@ const getDemoTransactions = () =>
       };
     });
 
+// A list is null when there is no usable saved copy
+const readGuestData = () => ({
+  transactions: getLocalList(LOCAL_KEYS.transactions),
+  roommates: getLocalList(LOCAL_KEYS.roommates),
+  splits: getLocalList(LOCAL_KEYS.splits),
+});
+
+const saveGuestData = (data) =>
+  Object.entries(LOCAL_KEYS)
+    .map(([name, key]) => setLocalData(key, data[name]))
+    .every(Boolean);
+
+const ALREADY_SPLIT_MESSAGE =
+  'This expense is already split. To add another split, tick "Split this expense again" first.';
+
+const cloudErrorMessage = (error, fallback) =>
+  error?.code === "unavailable"
+    ? "Could not reach the server. Check your connection and try again."
+    : fallback;
+
 const EmptyState = ({ title, description }) => (
   <div className="rounded-[1.6rem] border border-dashed border-slate-300 bg-white/75 px-5 py-10 text-center">
     <p className="text-lg font-semibold text-slate-900">{title}</p>
@@ -158,15 +184,49 @@ const RoommateSplitPage = () => {
     createSplitDraft(searchParams.get("transaction") || ""),
   );
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [savingRoommate, setSavingRoommate] = useState(false);
   const [savingSplit, setSavingSplit] = useState(false);
   const [savingExpense, setSavingExpense] = useState(false);
+  const [settlingShare, setSettlingShare] = useState("");
   const [splitFilter, setSplitFilter] = useState("all");
-  const [guestDataLoaded, setGuestDataLoaded] = useState(false);
+  const [roommatesLoaded, setRoommatesLoaded] = useState(false);
+  const [splitsLoaded, setSplitsLoaded] = useState(false);
   const [guestSaveFailed, setGuestSaveFailed] = useState(false);
 
   const isSignedIn = Boolean(user?.uid);
+
+  // Every action starts with this, so an old message never sits next to its result
+  const clearMessages = () => {
+    setError("");
+    setFeedback("");
+  };
+
+  const showGuestData = (data) => {
+    setTransactions(data.transactions);
+    setRoommates(data.roommates);
+    setSplits(data.splits);
+  };
+
+  // Another tab may have changed the saved lists, so start from those. If this
+  // browser is not saving, the lists on the page are the newest.
+  const getLatestGuestData = () => {
+    const saved = guestSaveFailed ? {} : readGuestData();
+    return {
+      transactions: saved.transactions ?? transactions,
+      roommates: saved.roommates ?? roommates,
+      splits: saved.splits ?? splits,
+    };
+  };
+
+  // `change` gets the latest lists and returns the ones it changed
+  const changeGuestData = (change) => {
+    const latest = getLatestGuestData();
+    const next = { ...latest, ...change(latest) };
+    showGuestData(next);
+    setGuestSaveFailed(!saveGuestData(next));
+  };
 
   useEffect(() => {
     if (!feedback) return undefined;
@@ -176,20 +236,38 @@ const RoommateSplitPage = () => {
   }, [feedback]);
 
   useEffect(() => {
+    setLoadFailed(false);
+    setRoommatesLoaded(false);
+    setSplitsLoaded(false);
+
     if (!isSignedIn) {
       // Demo data is only for first-time visitors, not for an emptied list
-      setTransactions(getLocalList(LOCAL_KEYS.transactions) ?? getDemoTransactions());
-      setRoommates(getLocalList(LOCAL_KEYS.roommates) ?? []);
-      setSplits(getLocalList(LOCAL_KEYS.splits) ?? []);
-      setGuestDataLoaded(true);
-      return undefined;
-    }
+      const saved = readGuestData();
+      const data = {
+        transactions: saved.transactions ?? getDemoTransactions(),
+        roommates: saved.roommates ?? [],
+        splits: saved.splits ?? [],
+      };
+      showGuestData(data);
+      setGuestSaveFailed(!saveGuestData(data));
+      setRoommatesLoaded(true);
+      setSplitsLoaded(true);
 
-    setGuestDataLoaded(false);
+      // Browsers send this event only to the other open tabs
+      const showOtherTabChange = (event) => {
+        if (!Object.values(LOCAL_KEYS).includes(event.key)) return;
+        const latest = readGuestData();
+        if (latest.transactions) setTransactions(latest.transactions);
+        if (latest.roommates) setRoommates(latest.roommates);
+        if (latest.splits) setSplits(latest.splits);
+      };
+      window.addEventListener("storage", showOtherTabChange);
+      return () => window.removeEventListener("storage", showOtherTabChange);
+    }
 
     const handleLoadError = (loadError) => {
       console.error("Roommate data load error:", loadError);
-      setError("Could not load your roommate data. Please refresh and try again.");
+      setLoadFailed(true);
     };
 
     const transactionsUnsubscribe = onSnapshot(
@@ -204,6 +282,7 @@ const RoommateSplitPage = () => {
       query(collection(db, `users/${user.uid}/roommates`), orderBy("createdAt", "asc")),
       (snapshot) => {
         setRoommates(snapshot.docs.map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() })));
+        setRoommatesLoaded(true);
       },
       handleLoadError,
     );
@@ -212,6 +291,7 @@ const RoommateSplitPage = () => {
       query(collection(db, `users/${user.uid}/roommateSplits`), orderBy("createdAt", "desc")),
       (snapshot) => {
         setSplits(snapshot.docs.map((snapshotDoc) => ({ id: snapshotDoc.id, ...snapshotDoc.data() })));
+        setSplitsLoaded(true);
       },
       handleLoadError,
     );
@@ -222,18 +302,6 @@ const RoommateSplitPage = () => {
       splitsUnsubscribe();
     };
   }, [isSignedIn, user?.uid]);
-
-  // Save guest data only after the saved copy has been read, so the empty
-  // starting state never overwrites it
-  useEffect(() => {
-    if (isSignedIn || !guestDataLoaded) return;
-    const results = [
-      setLocalData(LOCAL_KEYS.transactions, transactions),
-      setLocalData(LOCAL_KEYS.roommates, roommates),
-      setLocalData(LOCAL_KEYS.splits, splits),
-    ];
-    setGuestSaveFailed(results.includes(false));
-  }, [guestDataLoaded, isSignedIn, roommates, splits, transactions]);
 
   useEffect(() => {
     const transactionId = searchParams.get("transaction") || "";
@@ -269,6 +337,15 @@ const RoommateSplitPage = () => {
     [roommates, selectedTransaction, splitDraft],
   );
 
+  // Splits already saved for the selected expense
+  const earlierSplits = useMemo(
+    () => splits.filter((split) => split.transactionId === splitDraft.transactionId),
+    [splits, splitDraft.transactionId],
+  );
+  const earlierCharges = earlierSplits
+    .flatMap((split) => split.participants || [])
+    .reduce((sum, participant) => sum + Number(participant.amount || 0), 0);
+
   const balanceRows = useMemo(() => {
     const totals = {};
 
@@ -278,7 +355,15 @@ const RoommateSplitPage = () => {
 
     splits.forEach((split) => {
       (split.participants || []).forEach((participant) => {
-        if (!totals[participant.roommateId] || participant.settled) return;
+        if (participant.settled) return;
+        // Someone who was removed still owes their unsettled shares
+        totals[participant.roommateId] ??= {
+          roommateId: participant.roommateId,
+          name: participant.roommateName,
+          amount: 0,
+          count: 0,
+          removed: true,
+        };
         totals[participant.roommateId].amount += Number(participant.amount || 0);
         totals[participant.roommateId].count += 1;
       });
@@ -292,10 +377,16 @@ const RoommateSplitPage = () => {
     [balanceRows],
   );
 
-  const totalSplitAmount = useMemo(
-    () => splits.reduce((sum, split) => sum + Number(split.totalAmount || 0), 0),
-    [splits],
-  );
+  // Each bill counts once, even if it was split again. Splits are newest first,
+  // so the first amount found for a bill is its latest.
+  const totalSplitAmount = useMemo(() => {
+    const bills = new Map();
+    splits.forEach((split) => {
+      const billId = split.transactionId || split.id;
+      if (!bills.has(billId)) bills.set(billId, Number(split.totalAmount || 0));
+    });
+    return [...bills.values()].reduce((sum, amount) => sum + amount, 0);
+  }, [splits]);
 
   const settlementSummary = useMemo(() => {
     let settled = 0;
@@ -327,12 +418,6 @@ const RoommateSplitPage = () => {
     return splits.filter((split) => (split.participants || []).every((participant) => participant.settled));
   }, [splitFilter, splits]);
 
-  const updateLocalSplit = (splitId, updater) => {
-    setSplits((currentSplits) =>
-      currentSplits.map((split) => (split.id === splitId ? updater(split) : split)),
-    );
-  };
-
   const handleSaveRoommate = async (event) => {
     event.preventDefault();
     if (savingRoommate || !roommateDraft.name.trim()) return;
@@ -346,7 +431,7 @@ const RoommateSplitPage = () => {
     };
 
     setSavingRoommate(true);
-    setError("");
+    clearMessages();
     try {
       if (isSignedIn) {
         await addDoc(collection(db, `users/${user.uid}/roommates`), {
@@ -357,7 +442,7 @@ const RoommateSplitPage = () => {
           createdAt: serverTimestamp(),
         });
       } else {
-        setRoommates((current) => [...current, payload]);
+        changeGuestData((latest) => ({ roommates: [...latest.roommates, payload] }));
       }
 
       setRoommateDraft({ name: "", contact: "", note: "" });
@@ -378,7 +463,7 @@ const RoommateSplitPage = () => {
     }
 
     setSavingExpense(true);
-    setError("");
+    clearMessages();
     try {
       if (isSignedIn) {
         await addDoc(collection(db, `users/${user.uid}/transactions`), {
@@ -391,18 +476,16 @@ const RoommateSplitPage = () => {
           createdAt: serverTimestamp(),
         });
       } else {
-        setTransactions((current) => [
-          {
-            id: createLocalId("txn"),
-            amount: normalizedAmount,
-            type: "expense",
-            category: expenseDraft.category.trim(),
-            description: expenseDraft.description.trim(),
-            date: new Date(`${expenseDraft.date}T12:00:00`).toISOString(),
-            source: "manual",
-          },
-          ...current,
-        ]);
+        const expense = {
+          id: createLocalId("txn"),
+          amount: normalizedAmount,
+          type: "expense",
+          category: expenseDraft.category.trim(),
+          description: expenseDraft.description.trim(),
+          date: new Date(`${expenseDraft.date}T12:00:00`).toISOString(),
+          source: "manual",
+        };
+        changeGuestData((latest) => ({ transactions: [expense, ...latest.transactions] }));
       }
 
       setExpenseDraft(createExpenseDraft());
@@ -415,6 +498,7 @@ const RoommateSplitPage = () => {
   };
 
   const handleDeleteRoommate = async (roommateId) => {
+    clearMessages();
     if (linkedRoommateIds.has(roommateId)) {
       setError("This roommate already belongs to a saved split and cannot be removed.");
       return;
@@ -427,13 +511,23 @@ const RoommateSplitPage = () => {
         setError("Could not remove the roommate.");
       }
     } else {
-      setRoommates((current) => current.filter((roommate) => roommate.id !== roommateId));
+      changeGuestData((latest) => ({
+        roommates: latest.roommates.filter((roommate) => roommate.id !== roommateId),
+      }));
     }
   };
 
   const handleSaveSplit = async (event) => {
     event.preventDefault();
-    if (!selectedTransaction || savingSplit) return;
+    if (!selectedTransaction || !splitsLoaded || savingSplit) return;
+
+    clearMessages();
+    // Only count the tick while its warning is on screen
+    const repeat = earlierSplits.length > 0 && splitDraft.splitAgain;
+    if (earlierSplits.length > 0 && !repeat) {
+      setError(ALREADY_SPLIT_MESSAGE);
+      return;
+    }
     if (!splitPreview.valid) {
       setError(
         splitDraft.includeMe
@@ -443,8 +537,7 @@ const RoommateSplitPage = () => {
       return;
     }
 
-    const payload = {
-      id: createLocalId("split"),
+    const split = {
       transactionId: selectedTransaction.id,
       transactionCategory: selectedTransaction.category,
       transactionDescription: selectedTransaction.description || "",
@@ -463,66 +556,84 @@ const RoommateSplitPage = () => {
         amount: row.amount,
         settled: false,
       })),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
     };
 
     setSavingSplit(true);
-    setError("");
     try {
       if (isSignedIn) {
-        await addDoc(collection(db, `users/${user.uid}/roommateSplits`), {
-          transactionId: payload.transactionId,
-          transactionCategory: payload.transactionCategory,
-          transactionDescription: payload.transactionDescription,
-          transactionDate: payload.transactionDate,
-          totalAmount: payload.totalAmount,
-          splitMode: payload.splitMode,
-          myShare: payload.myShare,
-          notes: payload.notes,
-          participants: payload.participants,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        await saveRoommateSplit(db, user.uid, split, { repeat });
       } else {
-        setSplits((current) => [payload, ...current]);
+        changeGuestData((latest) => {
+          if (!repeat && latest.splits.some((saved) => saved.transactionId === split.transactionId)) {
+            throw new AlreadySplitError();
+          }
+          const removed = split.participants.filter(
+            ({ roommateId }) => !latest.roommates.some((roommate) => roommate.id === roommateId),
+          );
+          if (removed.length > 0) throw new PersonRemovedError(removed);
+          const now = new Date().toISOString();
+          return {
+            splits: [
+              { id: createLocalId("split"), ...split, createdAt: now, updatedAt: now },
+              ...latest.splits,
+            ],
+          };
+        });
       }
 
       setSplitDraft(createSplitDraft(""));
       setSearchParams({});
       setFeedback("Split saved.");
-    } catch {
-      setError("Could not save the roommate split.");
+    } catch (saveError) {
+      const removedNames = saveError instanceof PersonRemovedError ? saveError.names : null;
+      const alreadySplit = saveError instanceof AlreadySplitError;
+
+      // Another tab changed something first, so show its changes here too
+      if (!isSignedIn && (alreadySplit || removedNames)) showGuestData(getLatestGuestData());
+
+      if (alreadySplit) {
+        setError(ALREADY_SPLIT_MESSAGE);
+      } else if (removedNames) {
+        setError(
+          `Not saved, because ${removedNames.join(" and ")} ${removedNames.length === 1 ? "was" : "were"} removed from your people. Check the shares, then save again.`,
+        );
+      } else {
+        setError(cloudErrorMessage(saveError, "Could not save the roommate split."));
+      }
     } finally {
       setSavingSplit(false);
     }
   };
 
   const markSettled = async (split, roommateId) => {
+    clearMessages();
     if (isSignedIn) {
+      setSettlingShare(`${split.id}-${roommateId}`);
       try {
-        await updateDoc(doc(db, `users/${user.uid}/roommateSplits/${split.id}`), {
-          participants: (split.participants || []).map((participant) =>
-            participant.roommateId === roommateId ? { ...participant, settled: true } : participant,
-          ),
-          updatedAt: serverTimestamp(),
-        });
-      } catch {
-        setError("Could not mark this share as settled.");
+        await settleRoommateShare(db, user.uid, split.id, roommateId);
+      } catch (settleError) {
+        setError(cloudErrorMessage(settleError, "Could not mark this share as settled."));
+      } finally {
+        setSettlingShare("");
       }
       return;
     }
 
-    updateLocalSplit(split.id, (currentSplit) => ({
-      ...currentSplit,
-      participants: (currentSplit.participants || []).map((participant) =>
-        participant.roommateId === roommateId ? { ...participant, settled: true } : participant,
+    changeGuestData((latest) => ({
+      splits: latest.splits.map((saved) =>
+        saved.id === split.id
+          ? {
+              ...saved,
+              participants: settleParticipant(saved.participants, roommateId),
+              updatedAt: new Date().toISOString(),
+            }
+          : saved,
       ),
-      updatedAt: new Date().toISOString(),
     }));
   };
 
   const removeSplit = async (splitId) => {
+    clearMessages();
     if (isSignedIn) {
       try {
         await deleteDoc(doc(db, `users/${user.uid}/roommateSplits/${splitId}`));
@@ -532,10 +643,13 @@ const RoommateSplitPage = () => {
       return;
     }
 
-    setSplits((current) => current.filter((split) => split.id !== splitId));
+    changeGuestData((latest) => ({
+      splits: latest.splits.filter((split) => split.id !== splitId),
+    }));
   };
 
   const handleCopyReminder = async (split) => {
+    clearMessages();
     const openParticipants = (split.participants || []).filter((participant) => !participant.settled);
     if (openParticipants.length === 0) {
       setFeedback("Everyone in this split is already settled.");
@@ -557,7 +671,7 @@ const RoommateSplitPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(14,165,233,0.14),_transparent_24%),radial-gradient(circle_at_bottom_right,_rgba(251,146,60,0.14),_transparent_26%),linear-gradient(180deg,_#fffdf7_0%,_#f8fafc_45%,_#ffffff_100%)] text-slate-800">
+    <div className="roommate-page min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(14,165,233,0.14),_transparent_24%),radial-gradient(circle_at_bottom_right,_rgba(251,146,60,0.14),_transparent_26%),linear-gradient(180deg,_#fffdf7_0%,_#f8fafc_45%,_#ffffff_100%)] text-slate-800">
       <SeoMeta
         title="Roommate Splitting - TrackExpense"
         description="Split expenses with roommates even without making them sign up, track unsettled balances, and manage shared household costs."
@@ -565,7 +679,7 @@ const RoommateSplitPage = () => {
       />
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         <section className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_25px_80px_-40px_rgba(15,23,42,0.35)]">
-          <div className="grid gap-6 bg-[radial-gradient(circle_at_top_right,_rgba(14,165,233,0.18),_transparent_26%),radial-gradient(circle_at_bottom_left,_rgba(249,115,22,0.14),_transparent_26%),linear-gradient(135deg,_#ffffff,_#f8fafc_42%,_#fff7ed)] p-6 lg:grid-cols-[1.2fr_0.8fr] lg:p-8">
+          <div className="roommate-hero grid gap-6 bg-[radial-gradient(circle_at_top_right,_rgba(14,165,233,0.18),_transparent_26%),radial-gradient(circle_at_bottom_left,_rgba(249,115,22,0.14),_transparent_26%),linear-gradient(135deg,_#ffffff,_#f8fafc_42%,_#fff7ed)] p-6 lg:grid-cols-[1.2fr_0.8fr] lg:p-8">
             <div className="space-y-5">
               <div className="flex flex-wrap items-center gap-3">
                 <Link to={isSignedIn ? "/dashboard/transactions" : "/"} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50">
@@ -624,6 +738,7 @@ const RoommateSplitPage = () => {
             Your browser is not saving data for this site. You can keep working, but recent changes will be lost when you refresh or close this page. Storage may be blocked or full, so check your browser settings.
           </div>
         ) : null}
+        {loadFailed ? <div className="rounded-[1.4rem] border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">Could not load your roommate data. Please refresh and try again.</div> : null}
         {error ? <div className="rounded-[1.4rem] border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">{error}</div> : null}
         {feedback ? <div className="rounded-[1.4rem] border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-700">{feedback}</div> : null}
 
@@ -671,14 +786,14 @@ const RoommateSplitPage = () => {
                 roommates.map((roommate) => {
                   const contact = roommate.contact || roommate.email || "";
                   return (
-                    <div key={roommate.id} className="rounded-[1.5rem] border border-slate-200 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.96))] p-4">
+                    <div key={roommate.id} className="roommate-card rounded-[1.5rem] border border-slate-200 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.96))] p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h3 className="font-semibold text-slate-900">{roommate.name}</h3>
                           <p className="mt-1 text-sm text-slate-500">{contact || "No contact added"}</p>
                           <p className="mt-1 text-sm text-slate-500">{roommate.note || "No note added"}</p>
                         </div>
-                        <button type="button" onClick={() => handleDeleteRoommate(roommate.id)} disabled={linkedRoommateIds.has(roommate.id)} className="rounded-2xl border border-rose-200 p-3 text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
+                        <button type="button" aria-label={`Remove ${roommate.name}`} onClick={() => handleDeleteRoommate(roommate.id)} disabled={linkedRoommateIds.has(roommate.id)} className="rounded-2xl border border-rose-200 p-3 text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -737,7 +852,7 @@ const RoommateSplitPage = () => {
                   )}
                 </div>
 
-                <form onSubmit={handleSaveExpense} className="grid gap-4 rounded-[1.5rem] border border-slate-200 bg-[linear-gradient(180deg,_rgba(240,249,255,0.6),_rgba(255,255,255,0.95))] p-4">
+                <form onSubmit={handleSaveExpense} className="roommate-card grid gap-4 rounded-[1.5rem] border border-slate-200 bg-[linear-gradient(180deg,_rgba(240,249,255,0.6),_rgba(255,255,255,0.95))] p-4">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">Quick add expense</p>
                     <p className="mt-1 text-sm text-slate-500">Useful when the split starts before you visit the full transaction page.</p>
@@ -792,6 +907,31 @@ const RoommateSplitPage = () => {
                 <EmptyState title="No expense transactions available" description="Add one expense first, then return here to assign shares." />
               ) : (
                 <form onSubmit={handleSaveSplit} className="space-y-5">
+                  {/* Hidden while saving, when the new split can already be in the list */}
+                  {selectedTransaction && earlierSplits.length > 0 && !savingSplit ? (
+                    <div className="rounded-[1.4rem] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                      <p role="alert">
+                        {earlierSplits.length === 1
+                          ? "This expense already has a saved split. It charges"
+                          : `This expense already has ${earlierSplits.length} saved splits. They charge`}{" "}
+                        roommates {formatCurrency(earlierCharges)} of the {formatCurrency(selectedTransaction.amount)} bill.
+                        Another split adds to what they owe.
+                      </p>
+                      <label className="mt-3 flex items-center gap-3 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={splitDraft.splitAgain}
+                          onChange={(event) => {
+                            const splitAgain = event.target.checked;
+                            setSplitDraft((current) => ({ ...current, splitAgain }));
+                          }}
+                          className="h-4 w-4 accent-slate-900"
+                        />
+                        Split this expense again
+                      </label>
+                    </div>
+                  ) : null}
+
                   <div className="grid gap-3 sm:grid-cols-2">
                     <button type="button" onClick={() => setSplitDraft((current) => ({ ...current, splitMode: "equal" }))} className={`rounded-[1.4rem] border p-4 text-left transition ${splitDraft.splitMode === "equal" ? "border-sky-200 bg-sky-50" : "border-slate-200 bg-slate-50 hover:border-slate-300"}`}>
                       <p className="font-semibold text-slate-900">Equal split</p>
@@ -906,7 +1046,7 @@ const RoommateSplitPage = () => {
                     placeholder="Optional note"
                   />
 
-                  <button type="submit" disabled={!selectedTransaction || roommates.length === 0 || savingSplit} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60">
+                  <button type="submit" disabled={!selectedTransaction || !splitsLoaded || roommates.length === 0 || savingSplit} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60">
                     <Plus className="h-4 w-4" />
                     {savingSplit ? "Saving split..." : "Save split"}
                   </button>
@@ -931,6 +1071,9 @@ const RoommateSplitPage = () => {
                       <div>
                         <h3 className="font-semibold text-slate-900">{row.name}</h3>
                         <p className="text-sm text-slate-500">{row.count} unsettled entries</p>
+                        {row.removed && roommatesLoaded ? (
+                          <p className="text-sm text-slate-500">Removed from your people</p>
+                        ) : null}
                       </div>
                       <p className={`text-lg font-semibold ${row.amount > 0 ? "text-rose-600" : "text-slate-900"}`}>{formatCurrency(row.amount)}</p>
                     </div>
@@ -969,7 +1112,7 @@ const RoommateSplitPage = () => {
                   const progress = totalParticipants === 0 ? 0 : (settledParticipants / totalParticipants) * 100;
 
                   return (
-                    <article key={split.id} className="rounded-[1.5rem] border border-slate-200 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.96))] p-5 transition hover:border-slate-300 hover:shadow-lg">
+                    <article key={split.id} className="roommate-card rounded-[1.5rem] border border-slate-200 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.96))] p-5 transition hover:border-slate-300 hover:shadow-lg">
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -1022,9 +1165,9 @@ const RoommateSplitPage = () => {
                                 Settled
                               </span>
                             ) : (
-                              <button type="button" onClick={() => markSettled(split, participant.roommateId)} className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800">
+                              <button type="button" onClick={() => markSettled(split, participant.roommateId)} disabled={Boolean(settlingShare)} className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60">
                                 <CreditCard className="h-4 w-4" />
-                                Mark settled
+                                {settlingShare === `${split.id}-${participant.roommateId}` ? "Saving..." : "Mark settled"}
                               </button>
                             )}
                           </div>

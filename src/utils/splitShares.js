@@ -46,3 +46,8 @@ export const calculateShares = ({
     valid: amounts.every((amount) => amount > 0) && owed + myShare === total,
   };
 };
+
+export const settleParticipant = (participants = [], roommateId) =>
+  participants.map((participant) =>
+    participant.roommateId === roommateId ? { ...participant, settled: true } : participant,
+  );

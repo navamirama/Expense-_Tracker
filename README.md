@@ -152,6 +152,9 @@ Keep both values secret: the service account gives full access to your Firebase 
 - `npm run preview` preview the production build
 - `npm run start:server` start the optional AI server
 - `npm run lint` run ESLint
+- `npm test` run the tests once
+- `npm run test:watch` re-run the tests as you edit
+- `npm run test:emulator` test saving from two tabs at once against the Firestore emulator (needs Java and downloads the emulator on first use)
 
 ## Project Structure
 

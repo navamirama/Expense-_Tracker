@@ -417,7 +417,8 @@ html.dark .transaction-surface {
   box-shadow: 0 20px 60px -40px rgba(0, 0, 0, 0.8) !important;
 }
 
-html.dark .transaction-hero {
+html.dark .transaction-hero,
+html.dark .roommate-hero {
   background:
     radial-gradient(circle at top left, rgba(14, 165, 233, 0.13), transparent 30%),
     radial-gradient(circle at top right, rgba(139, 92, 246, 0.12), transparent 25%),
@@ -525,6 +526,83 @@ html.dark .transaction-page .transaction-type-badge[class*="emerald"] {
 
 html.dark .transaction-page .transaction-amount.text-emerald-600 {
   color: #a7f3d0 !important;
+}
+
+/* Roommate splits: dark versions of the light panels, so pale text stays readable. */
+html.dark .roommate-page {
+  background: #020617 !important;
+}
+
+html.dark .roommate-page .roommate-card,
+html.dark .roommate-page .bg-white\/75,
+html.dark .roommate-page .bg-white\/80 {
+  background: #111c2f !important;
+}
+
+html.dark .roommate-page .bg-sky-50,
+html.dark .roommate-page .bg-sky-50\/70 {
+  background-color: #0c2a42 !important;
+  border-color: #0369a1 !important;
+}
+
+html.dark .roommate-page .bg-amber-50,
+html.dark .roommate-page .bg-amber-50\/70,
+html.dark .roommate-page .bg-amber-50\/80,
+html.dark .roommate-page .bg-amber-100 {
+  background-color: #33230c !important;
+  border-color: #92400e !important;
+}
+
+html.dark .roommate-page .bg-emerald-50,
+html.dark .roommate-page .bg-emerald-50\/80,
+html.dark .roommate-page .bg-emerald-100 {
+  background-color: #0b2e26 !important;
+  border-color: #047857 !important;
+}
+
+html.dark .roommate-page .bg-rose-50,
+html.dark .roommate-page .hover\:bg-rose-50:hover {
+  background-color: #3a1420 !important;
+  border-color: #9f1239 !important;
+}
+
+html.dark .roommate-page .text-sky-600,
+html.dark .roommate-page .text-sky-700 {
+  color: #7dd3fc !important;
+}
+
+html.dark .roommate-page .text-amber-700,
+html.dark .roommate-page .text-amber-900 {
+  color: #fcd34d !important;
+}
+
+html.dark .roommate-page .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .roommate-page .text-rose-600,
+html.dark .roommate-page .text-rose-700 {
+  color: #fda4af !important;
+}
+
+html.dark .roommate-page .text-white\/75 {
+  color: #dbeafe !important;
+}
+
+/* Main buttons and selected options would otherwise blend into the panels. */
+html.dark .roommate-page .bg-slate-900 {
+  background-color: #1d4ed8 !important;
+}
+
+html.dark .roommate-page .hover\:bg-slate-800:hover {
+  background-color: #1e40af !important;
+}
+
+html.dark .roommate-page .hover\:bg-white:hover,
+html.dark .roommate-page .hover\:bg-slate-50:hover,
+html.dark .roommate-page .hover\:bg-slate-200:hover,
+html.dark .roommate-page .focus\:bg-white:focus {
+  background-color: #1e293b !important;
 }
 
 @media (max-width: 786px) {
