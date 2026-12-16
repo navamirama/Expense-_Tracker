@@ -701,7 +701,7 @@ const Landing = () => {
         </div>
         <div className="border-t border-slate-200 px-4 py-4 sm:px-6">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 text-center text-sm text-slate-600 md:flex-row md:text-left">
-            <p>&copy; 2026 TrackExpense. All rights reserved.</p>
+            <p>&copy; 2026 DEVS-Shakti TrackExpense. Licensed under MIT.</p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link to="/privacy-policy" className="hover:text-indigo-700">
                 Privacy Policy
