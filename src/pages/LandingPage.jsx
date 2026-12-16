@@ -18,10 +18,6 @@ import {
   BriefcaseBusiness,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import heroImg from "../assets/finnance.svg";
-import work from "../assets/work.svg";
-import secure from "../assets/secure.svg";
-import visual from "../assets/visual.svg";
 import SeoMeta from "../components/SeoMeta";
 import "../index.css";
 
